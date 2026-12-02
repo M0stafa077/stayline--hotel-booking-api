@@ -1,6 +1,7 @@
 package com.stayline.booking;
 
 import com.stayline.hotel.Room;
+import com.stayline.user.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -30,9 +31,8 @@ public class Booking {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     private Room room;
 
-    private String guestName;
-
-    private String guestEmail;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    private User user;
 
     private LocalDate checkIn;
 
@@ -46,10 +46,9 @@ public class Booking {
     @Column(updatable = false)
     private Instant createdAt;
 
-    public Booking(Room room, String guestName, String guestEmail, LocalDate checkIn, LocalDate checkOut) {
+    public Booking(Room room, User user, LocalDate checkIn, LocalDate checkOut) {
         this.room = room;
-        this.guestName = guestName;
-        this.guestEmail = guestEmail;
+        this.user = user;
         this.checkIn = checkIn;
         this.checkOut = checkOut;
         this.pricePerNight = room.getPricePerNight();
