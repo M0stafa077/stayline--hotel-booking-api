@@ -2,7 +2,7 @@ spring:
   application:
     name: stayline
   datasource:
-    url: jdbc:postgresql://localhost:5432/stayline
+    url: jdbc:postgresql://localhost:5433/stayline
     username: postgres
     password: postgres
   jpa:

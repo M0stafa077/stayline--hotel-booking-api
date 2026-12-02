@@ -1,16 +1,15 @@
 services:
-  postgres-db:
-    image: postgres:17-alpine
-    container_name: postgres-db
-    profiles: ["db"]
+  stayline-db:
+    image: postgres:18-alpine
+    container_name: stayline-db
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: stayline
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
-      - postgres-data:/var/lib/postgresql/data
+      - stayline-db-data:/var/lib/postgresql
 
   k6:
     image: grafana/k6:latest
@@ -23,4 +22,4 @@ services:
       - ./load-tests:/scripts
 
 volumes:
-  postgres-data:
+  stayline-db-data:
