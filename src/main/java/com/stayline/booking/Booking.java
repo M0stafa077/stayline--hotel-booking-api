@@ -1,5 +1,7 @@
 package com.stayline.booking;
 
+import com.stayline.booking.enums.BookingStatus;
+import com.stayline.booking.exception.BookingAlreadyCancelledException;
 import com.stayline.hotel.Room;
 import com.stayline.user.User;
 import jakarta.persistence.Column;
@@ -54,5 +56,16 @@ public class Booking {
         this.pricePerNight = room.getPricePerNight();
         this.status = BookingStatus.CONFIRMED;
         this.createdAt = Instant.now();
+    }
+
+    public boolean isCancelled() {
+        return status == BookingStatus.CANCELLED;
+    }
+
+    public void cancel() {
+        if (isCancelled()) {
+            throw new BookingAlreadyCancelledException();
+        }
+        status = BookingStatus.CANCELLED;
     }
 }

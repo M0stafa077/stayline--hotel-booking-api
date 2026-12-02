@@ -1,5 +1,6 @@
 package com.stayline.booking;
 
+import com.stayline.booking.enums.FeeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

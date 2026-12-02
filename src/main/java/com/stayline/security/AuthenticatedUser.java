@@ -1,6 +1,6 @@
 package com.stayline.security;
 
-import com.stayline.user.Role;
+import com.stayline.user.enums.Role;
 
 import java.util.UUID;
 

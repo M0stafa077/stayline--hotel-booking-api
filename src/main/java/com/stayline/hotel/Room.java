@@ -1,5 +1,6 @@
 package com.stayline.hotel;
 
+import com.stayline.hotel.enums.RoomType;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;

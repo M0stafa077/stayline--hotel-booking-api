@@ -1,6 +1,7 @@
 package com.stayline.user;
 
 import com.stayline.security.AdminProperties;
+import com.stayline.user.enums.Role;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;

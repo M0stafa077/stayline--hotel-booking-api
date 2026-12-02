@@ -1,7 +1,7 @@
 package com.stayline.user.dtos;
 
-import com.stayline.user.Role;
 import com.stayline.user.User;
+import com.stayline.user.enums.Role;
 
 import java.time.Instant;
 import java.util.UUID;

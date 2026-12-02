@@ -1,4 +1,4 @@
-package com.stayline.user;
+package com.stayline.user.enums;
 
 public enum Role {
     GUEST,

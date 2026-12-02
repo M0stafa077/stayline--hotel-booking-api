@@ -1,6 +1,6 @@
 package com.stayline.security;
 
-import com.stayline.user.Role;
+import com.stayline.user.enums.Role;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;

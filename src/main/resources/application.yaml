@@ -5,6 +5,9 @@ spring:
     url: jdbc:postgresql://localhost:5433/stayline
     username: postgres
     password: postgres
+  mvc:
+    format:
+      date: iso
   jpa:
     open-in-view: false
     hibernate:

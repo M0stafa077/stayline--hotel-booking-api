@@ -1,5 +1,6 @@
 package com.stayline.user;
 
+import com.stayline.user.enums.Role;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

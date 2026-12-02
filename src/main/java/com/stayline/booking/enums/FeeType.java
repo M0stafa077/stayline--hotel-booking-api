@@ -1,4 +1,4 @@
-package com.stayline.booking;
+package com.stayline.booking.enums;
 
 public enum FeeType {
     LATE_CHECKOUT,
