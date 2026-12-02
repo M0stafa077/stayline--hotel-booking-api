@@ -13,6 +13,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.UuidGenerator;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -37,6 +38,8 @@ public class Booking {
 
     private LocalDate checkOut;
 
+    private BigDecimal pricePerNight;
+
     @Enumerated(EnumType.STRING)
     private BookingStatus status;
 
@@ -49,6 +52,7 @@ public class Booking {
         this.guestEmail = guestEmail;
         this.checkIn = checkIn;
         this.checkOut = checkOut;
+        this.pricePerNight = room.getPricePerNight();
         this.status = BookingStatus.CONFIRMED;
         this.createdAt = Instant.now();
     }
