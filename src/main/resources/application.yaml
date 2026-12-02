@@ -1,0 +1,11 @@
+spring:
+  application:
+    name: stayline
+  datasource:
+    url: jdbc:postgresql://localhost:5432/stayline
+    username: postgres
+    password: postgres
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
