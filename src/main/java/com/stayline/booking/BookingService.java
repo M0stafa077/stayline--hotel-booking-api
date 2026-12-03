@@ -15,17 +15,22 @@ import com.stayline.hotel.RoomRepository;
 import com.stayline.security.AuthenticatedUser;
 import com.stayline.user.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.NestedExceptionUtils;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class BookingService {
+
+    private static final String EXCLUSION_VIOLATION = "23P01";
 
     private final BookingRepository bookings;
 
@@ -37,12 +42,19 @@ public class BookingService {
 
     @Transactional
     public BookingDto create(AuthenticatedUser user, CreateBookingRequest request) {
-        Room room = rooms.findById(request.roomId()).orElseThrow(() -> new ResourceNotFoundException("room"));
+        Room room = rooms.findForUpdateById(request.roomId()).orElseThrow(() -> new ResourceNotFoundException("room"));
         if (bookings.existsOverlapping(room.getId(), request.checkIn(), request.checkOut())) {
             throw new RoomUnavailableException();
         }
         Booking booking = new Booking(room, users.getReferenceById(user.id()), request.checkIn(), request.checkOut());
-        return BookingDto.of(bookings.save(booking));
+        try {
+            return BookingDto.of(bookings.saveAndFlush(booking));
+        } catch (DataIntegrityViolationException ex) {
+            if (isOverlap(ex)) {
+                throw new RoomUnavailableException();
+            }
+            throw ex;
+        }
     }
 
     @Transactional(readOnly = true)
@@ -82,6 +94,11 @@ public class BookingService {
         }
         var booked = bookings.findOverlapping(roomId, from, to).stream().map(DateRangeDto::of).toList();
         return new AvailabilityDto(roomId, from, to, booked);
+    }
+
+    private static boolean isOverlap(DataIntegrityViolationException ex) {
+        return NestedExceptionUtils.getMostSpecificCause(ex) instanceof SQLException sql
+                && EXCLUSION_VIOLATION.equals(sql.getSQLState());
     }
 
     private Booking find(UUID id) {
