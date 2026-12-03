@@ -2,6 +2,7 @@ package com.stayline.booking;
 
 import com.stayline.booking.enums.BookingStatus;
 import com.stayline.booking.exception.BookingAlreadyCancelledException;
+import com.stayline.booking.exception.HoldExpiredException;
 import com.stayline.hotel.Room;
 import com.stayline.user.User;
 import jakarta.persistence.Column;
@@ -48,14 +49,21 @@ public class Booking {
     @Column(updatable = false)
     private Instant createdAt;
 
-    public Booking(Room room, User user, LocalDate checkIn, LocalDate checkOut) {
+    private Instant expiresAt;
+
+    public Booking(Room room, User user, LocalDate checkIn, LocalDate checkOut, Instant expiresAt) {
         this.room = room;
         this.user = user;
         this.checkIn = checkIn;
         this.checkOut = checkOut;
         this.pricePerNight = room.getPricePerNight();
-        this.status = BookingStatus.CONFIRMED;
+        this.status = BookingStatus.HELD;
         this.createdAt = Instant.now();
+        this.expiresAt = expiresAt;
+    }
+
+    public boolean isConfirmed() {
+        return status == BookingStatus.CONFIRMED;
     }
 
     public boolean isCancelled() {
@@ -65,6 +73,9 @@ public class Booking {
     public void cancel() {
         if (isCancelled()) {
             throw new BookingAlreadyCancelledException();
+        }
+        if (status == BookingStatus.EXPIRED) {
+            throw new HoldExpiredException();
         }
         status = BookingStatus.CANCELLED;
     }

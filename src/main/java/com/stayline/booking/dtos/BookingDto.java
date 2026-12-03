@@ -16,7 +16,8 @@ public record BookingDto(
         LocalDate checkOut,
         BigDecimal pricePerNight,
         BookingStatus status,
-        Instant createdAt) {
+        Instant createdAt,
+        Instant expiresAt) {
 
     public static BookingDto of(Booking booking) {
         return new BookingDto(
@@ -27,6 +28,7 @@ public record BookingDto(
                 booking.getCheckOut(),
                 booking.getPricePerNight(),
                 booking.getStatus(),
-                booking.getCreatedAt());
+                booking.getCreatedAt(),
+                booking.getExpiresAt());
     }
 }

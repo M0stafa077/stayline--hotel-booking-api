@@ -11,6 +11,12 @@ services:
     volumes:
       - stayline-db-data:/var/lib/postgresql
 
+  stayline-redis:
+    image: redis:8-alpine
+    container_name: stayline-redis
+    ports:
+      - "6380:6379"
+
   k6:
     image: grafana/k6:2.4.0
     profiles: ["load"]

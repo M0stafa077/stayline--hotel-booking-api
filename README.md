@@ -2,7 +2,7 @@
 
 Two guests, one room, same night. Stayline makes sure only one of them gets it, however many requests hit the API at once.
 
-Java 21, Spring Boot 4, PostgreSQL 18, k6.
+Java 21, Spring Boot 4, PostgreSQL 18, Redis, k6.
 
 ## The problem
 
@@ -62,6 +62,8 @@ Medians:
 
 Without the lock, 114 bookings went through for 50 rooms. With it, exactly 50.
 
+A successful request creates a hold (see [Holds](#holds)). Holds and confirmed bookings block a room the same way, so the counts cover both.
+
 The lock costs nothing you can measure here. The gap between the two columns is smaller than the gap between runs. Each locked transaction is short, and a request for room 12 never waits on room 40.
 
 In the unlocked runs, no room got more than 10 bookings. 10 is the HikariCP pool size: only 10 requests can sit between the check and the insert at once.
@@ -93,6 +95,21 @@ A stay is a half-open range `[checkIn, checkOut)`, so a new guest can arrive the
 
 The constraint is the real guarantee. A bug, a manual `INSERT` or a second service still can't create an overlap. On its own, though, it breaks under load. A run with the constraint and no row lock had 0 double bookings, but 99 of 5,000 requests failed with `500`. Concurrent inserts deadlocked inside PostgreSQL, and the stuck transactions held every pooled connection until requests timed out (p99: 30 seconds). With the row lock, requests for a room queue up before they reach the insert, so there's nothing to deadlock on.
 
+## Holds
+
+Real checkouts reserve first and pay later. `POST /bookings` creates a booking in status `HELD` with an `expiresAt`, 10 minutes ahead by default. An admin turns it into `CONFIRMED` with `POST /bookings/{id}/confirm`, for example once the payment arrives. If nobody confirms in time, the hold becomes `EXPIRED` and the dates are free again.
+
+A hold is a row in `booking`, not a key in Redis. The exclusion constraint covers `HELD` and `CONFIRMED`, so the guarantee above holds for both.
+
+Expiry runs on two paths:
+
+- **In the booking transaction.** Under the room lock, the transaction first marks the room's holds past `expires_at` as `EXPIRED`, then checks for overlaps. An expired hold never blocks a guest, even with Redis down.
+- **In Redis.** Each hold id goes into a sorted set, scored by its expiry time. A job reads the due ids every 5 seconds and expires them in PostgreSQL, so statuses and availability stay current. `ZREM` gives each id to one app instance only.
+
+Confirm and expiry are both conditional `UPDATE`s on the row (`WHERE status = 'HELD' AND expires_at > now()`, and the reverse). PostgreSQL runs them one after the other, so exactly one wins. Every expiry decision uses the database clock.
+
+Why not Redis keyspace notifications, which fire when a key's TTL runs out? Redis sends each one once and doesn't store it. If the app is down at that moment, the event is lost.
+
 ## Alternatives considered
 
 - **`SERIALIZABLE` isolation.** Stops the race, but PostgreSQL aborts the losers with serialization failures, and every caller needs a retry loop.
@@ -104,7 +121,7 @@ The constraint is the real guarantee. A bug, a manual `INSERT` or a second servi
 Requirements: Java 21 and Docker.
 
 ```bash
-docker compose up -d stayline-db
+docker compose up -d stayline-db stayline-redis
 
 STAYLINE_JWT_SECRET=$(openssl rand -hex 32) \
 STAYLINE_ADMIN_EMAIL=admin@stayline.test \
@@ -113,6 +130,7 @@ STAYLINE_ADMIN_PASSWORD=change-me-please \
 ```
 
 - `STAYLINE_JWT_SECRET` is required, at least 32 characters.
+- `STAYLINE_HOLD_TTL` is optional, default `10m`.
 - The admin variables are optional. When set, the app creates that admin user at startup if it does not exist.
 - Flyway creates the schema and seeds 3 hotels with 20 rooms each.
 
@@ -141,11 +159,12 @@ Every response uses one envelope: `{ "success": true, "data": ..., "page": ... }
 | `GET` | `/hotels?city=` | public |
 | `GET` | `/hotels/{id}/rooms?type=` | public, `type` is `double-room`, `sea-view` or `suite` |
 | `GET` | `/rooms/{id}/availability?from=&to=` | public |
-| `POST` | `/bookings` | signed in |
+| `POST` | `/bookings` | signed in, creates a hold |
+| `POST` | `/bookings/{id}/confirm` | admin |
 | `GET` | `/bookings?roomId=&status=&userId=` | signed in. Guests see only their own bookings |
 | `GET` | `/bookings/{id}` | owner or admin |
 | `DELETE` | `/bookings/{id}` | owner or admin, cancels the booking |
-| `POST` | `/bookings/{id}/fees` | admin |
+| `POST` | `/bookings/{id}/fees` | admin, confirmed bookings only |
 
 ## Test environment
 

@@ -8,6 +8,9 @@ import com.stayline.booking.dtos.BookingFeeDto;
 import com.stayline.booking.dtos.CreateBookingRequest;
 import com.stayline.booking.dtos.DateRangeDto;
 import com.stayline.booking.exception.BookingAlreadyCancelledException;
+import com.stayline.booking.exception.BookingAlreadyConfirmedException;
+import com.stayline.booking.exception.BookingNotConfirmedException;
+import com.stayline.booking.exception.HoldExpiredException;
 import com.stayline.booking.exception.InvalidDateRangeException;
 import com.stayline.booking.exception.RoomUnavailableException;
 import com.stayline.hotel.Room;
@@ -23,6 +26,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.SQLException;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -40,15 +44,23 @@ public class BookingService {
 
     private final UserRepository users;
 
+    private final HoldExpiryQueue holdQueue;
+
+    private final HoldProperties holdProperties;
+
     @Transactional
     public BookingDto create(AuthenticatedUser user, CreateBookingRequest request) {
         Room room = rooms.findForUpdateById(request.roomId()).orElseThrow(() -> new ResourceNotFoundException("room"));
+        bookings.expireStaleHolds(room.getId());
         if (bookings.existsOverlapping(room.getId(), request.checkIn(), request.checkOut())) {
             throw new RoomUnavailableException();
         }
-        Booking booking = new Booking(room, users.getReferenceById(user.id()), request.checkIn(), request.checkOut());
+        Instant expiresAt = Instant.now().plus(holdProperties.ttl());
+        Booking booking = new Booking(room, users.getReferenceById(user.id()), request.checkIn(), request.checkOut(), expiresAt);
         try {
-            return BookingDto.of(bookings.saveAndFlush(booking));
+            Booking saved = bookings.saveAndFlush(booking);
+            holdQueue.addAfterCommit(saved.getId(), expiresAt);
+            return BookingDto.of(saved);
         } catch (DataIntegrityViolationException ex) {
             if (isOverlap(ex)) {
                 throw new RoomUnavailableException();
@@ -69,17 +81,31 @@ public class BookingService {
     }
 
     @Transactional
+    public BookingDto confirm(UUID id) {
+        if (bookings.confirmHold(id) == 1) {
+            holdQueue.removeAfterCommit(id);
+            return BookingDto.of(find(id));
+        }
+        throw switch (find(id).getStatus()) {
+            case HELD, EXPIRED -> new HoldExpiredException();
+            case CONFIRMED -> new BookingAlreadyConfirmedException();
+            case CANCELLED -> new BookingAlreadyCancelledException();
+        };
+    }
+
+    @Transactional
     public BookingDto cancel(UUID id) {
-        Booking booking = find(id);
+        Booking booking = bookings.findForUpdateById(id).orElseThrow(() -> new ResourceNotFoundException("booking"));
         booking.cancel();
+        holdQueue.removeAfterCommit(id);
         return BookingDto.of(booking);
     }
 
     @Transactional
     public BookingFeeDto addFee(UUID id, AddFeeRequest request) {
         Booking booking = find(id);
-        if (booking.isCancelled()) {
-            throw new BookingAlreadyCancelledException();
+        if (!booking.isConfirmed()) {
+            throw new BookingNotConfirmedException();
         }
         return BookingFeeDto.of(fees.save(new BookingFee(booking, request.type(), request.amount())));
     }

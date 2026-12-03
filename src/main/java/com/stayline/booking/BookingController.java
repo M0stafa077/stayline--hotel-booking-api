@@ -69,6 +69,12 @@ public class BookingController {
         return ApiResponse.ok(bookingService.get(id));
     }
 
+    @PostMapping("/{id}/confirm")
+    @AdminOnly
+    public ApiResponse<BookingDto> confirm(@PathVariable UUID id) {
+        return ApiResponse.ok(bookingService.confirm(id));
+    }
+
     @DeleteMapping("/{id}")
     @BookingOwnerOrAdmin
     public ApiResponse<BookingDto> cancel(@PathVariable UUID id) {

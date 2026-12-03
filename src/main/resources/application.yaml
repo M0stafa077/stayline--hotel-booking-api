@@ -13,6 +13,9 @@ spring:
     hibernate:
       ddl-auto: validate
   data:
+    redis:
+      host: localhost
+      port: 6380
     web:
       pageable:
         default-page-size: 20
@@ -22,6 +25,9 @@ stayline:
   jwt:
     secret: ${STAYLINE_JWT_SECRET:}
     ttl: 1h
+  hold:
+    ttl: 10m
+    sweep-interval: 5s
   admin:
     email: ${STAYLINE_ADMIN_EMAIL:}
     password: ${STAYLINE_ADMIN_PASSWORD:}
